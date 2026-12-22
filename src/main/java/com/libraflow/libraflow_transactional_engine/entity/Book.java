@@ -141,9 +141,9 @@ public class Book {
         this.author = author;
     }
 
-    // public List<LoanRecord> getLoanRecords(){
-    //     return loanRecords; 
-    // }
+    public List<LoanRecord> getLoanRecords(){
+        return loanRecords; 
+    }
 
     @Override
     public boolean equals(Object o){
