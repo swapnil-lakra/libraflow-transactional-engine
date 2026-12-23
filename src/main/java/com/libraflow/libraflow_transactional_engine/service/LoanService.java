@@ -39,8 +39,8 @@ public class LoanService {
     }
 
     @Transactional
-    public LoanRecord borrowBack(Long memberId, Long bookId){
-        Member member = memberRepository.findById(bookId)
+    public LoanRecord borrowBook(Long memberId, Long bookId){
+        Member member = memberRepository.findById(memberId)
            .orElseThrow(() -> 
             new ResourceNotFoundException(
                 "Member not found: " + memberId));
