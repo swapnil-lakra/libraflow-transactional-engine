@@ -19,11 +19,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     List<Book> findByAvailableCopiesGreaterThan(int count);
 
-    @EntityGraph(attributePaths = {"author"})
-    @Query("SELECT b from Book b JOIN FETCH b.author WHERE b.id = :id")
+    @Query("SELECT b FROM Book b JOIN FETCH b.author WHERE b.id = :id")
     Optional<Book> findByIdWithAuthor(@Param("id") Long id);
 
-    @EntityGraph(attributePaths = {"author"})
-    @Query("SELECT b from Book b")
-    List<Book> findAllWithAuthor();
+    @Query("SELECT b FROM Book b JOIN FETCH b.author WHERE b.availableCopies > 0")
+    List<Book> findAvailableBooksWithAuthor();
+
 }

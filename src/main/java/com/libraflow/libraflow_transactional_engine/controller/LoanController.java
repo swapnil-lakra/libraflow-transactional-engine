@@ -28,7 +28,7 @@ public class LoanController {
         this.loanService = loanService;
     }
 
-    @RequestMapping("/borrow")
+    @PostMapping("/borrow")
     public ResponseEntity<LoanResponse> borrowBook(
         @Valid @RequestBody BorrowBookRequest request
     ){

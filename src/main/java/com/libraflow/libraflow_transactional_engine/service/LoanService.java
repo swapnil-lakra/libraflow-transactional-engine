@@ -66,7 +66,8 @@ public class LoanService {
         book.decrementAvailableCopies();
 
         LocalDateTime now = LocalDateTime.now();
-        LoanRecord loan = new LoanRecord(book, member, now, now.toLocalDate());
+        LocalDate dueDate = now.toLocalDate().plusDays(DEFAULT_LOAN_DAYS);
+        LoanRecord loan = new LoanRecord(book, member, now, dueDate);
         return loanRecordRepository.save(loan);
     }
 
