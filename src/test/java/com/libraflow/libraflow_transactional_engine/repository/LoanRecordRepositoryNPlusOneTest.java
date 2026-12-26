@@ -2,9 +2,11 @@ package com.libraflow.libraflow_transactional_engine.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,12 +21,15 @@ import com.libraflow.libraflow_transactional_engine.entity.LoanRecord;
 import com.libraflow.libraflow_transactional_engine.entity.LoanStatus;
 import com.libraflow.libraflow_transactional_engine.entity.Member;
 
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 
 @DataJpaTest
 @ActiveProfiles("pgtest")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 public class LoanRecordRepositoryNPlusOneTest {
+
+    private static final int SEED_ACTIVE_LOANS = 5;
     
     @Autowired
     private AuthorRepository authorRepository;
@@ -37,6 +42,9 @@ public class LoanRecordRepositoryNPlusOneTest {
 
     @Autowired
     private LoanRecordRepository loanRecordRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
@@ -66,6 +74,9 @@ public class LoanRecordRepositoryNPlusOneTest {
                 new LoanRecord(book, member, now, now.toLocalDate().plusDays(14))
             );
         }
+
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
@@ -80,5 +91,19 @@ public class LoanRecordRepositoryNPlusOneTest {
 
         assertThat(summaries).hasSize(5);
         assertThat(stats.getPrepareStatementCount()).isEqualTo(1);
+    }
+
+    @Test
+    void findAllActiveLoansUsesSingleJoinFetchQuery() {
+        stats.clear();
+    
+        
+        List<LoanRecord> loans = loanRecordRepository.findAllByStatusJoinFetch(LoanStatus.ACTIVE);
+        List<String> summaries = loans.stream()
+            .map(l -> l.getBook().getTitle() + " -> " + l.getMember().getName())
+            .toList();
+
+        assertThat(summaries).hasSize(SEED_ACTIVE_LOANS);
+        assertThat(stats.getPrepareStatementCount()).isEqualTo(1L);
     }
 }
