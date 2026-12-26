@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/libraflow_test
+    username: ${PG_TEST_USER:swapnil}
+    password: ${PG_TEST_PASSWORD:swa123ll}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        format_sql: true
+        generate_statistics: true
+  sql:
+    init:
+      mode: never
