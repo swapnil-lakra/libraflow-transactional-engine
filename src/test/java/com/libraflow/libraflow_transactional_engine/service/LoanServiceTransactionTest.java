@@ -90,7 +90,42 @@ public class LoanServiceTransactionTest {
             loanService.borrowBook(inactive.getId(), book.getId()))
             .isInstanceOf(InactiveMemberException.class);
         assertThat(bookRepository.findById(book.getId())
-            .orElseThrow().getAvailableCopies()).isEqualTo(2);
-            
+            .orElseThrow().getAvailableCopies()).isEqualTo(2);   
     }
+
+    @Test
+    void borrowAndReturnRestoresInventoryAndSetsStatus() {
+        Author author = authorRepository.save(new Author("Martin Kleppmann", "UK"));
+        Book book = new Book("Designing Data-Intensive Applications", "978-1449373320", 1);
+        author.addBook(book);
+        book = bookRepository.save(book);
+    
+        Member member = memberRepository.save(new Member("Aarav", "aarav@libraflow.dev", true));
+    
+        LoanRecord loan = loanService.borrowBook(member.getId(), book.getId());
+        assertThat(loan.getStatus()).isEqualTo(LoanStatus.ACTIVE);
+        assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isZero();
+    
+        LoanRecord returned = loanService.returnBook(loan.getId());
+        assertThat(returned.getStatus()).isEqualTo(LoanStatus.RETURNED);
+        assertThat(returned.getReturnedAt()).isNotNull();
+        assertThat(bookRepository.findById(book.getId()).orElseThrow().getAvailableCopies()).isEqualTo(1);
+    }
+    
+    @Test
+    void duplicateReturnThrowsIllegalState() {
+        Author author = authorRepository.save(new Author("Martin Kleppmann", "UK"));
+        Book book = new Book("DDIA", "978-1449373321", 1);
+        author.addBook(book);
+        book = bookRepository.save(book);
+    
+        Member member = memberRepository.save(new Member("Aarav", "aarav2@libraflow.dev", true));
+        LoanRecord loan = loanService.borrowBook(member.getId(), book.getId());
+    
+        loanService.returnBook(loan.getId());
+    
+        assertThatThrownBy(() -> loanService.returnBook(loan.getId()))
+            .isInstanceOf(IllegalStateException.class);
+    }
+
 }
