@@ -1,13 +1,15 @@
 # LibraFlow Transactional Engine
 
-A transactional Library & Book Lending domain model and backend service built with **Java**, **Spring Boot**, and **Spring Data JPA**, designed around strict inventory invariants, lazy-loading discipline, concurrency safeguards, and query optimization.
+A transactional Library & Book Lending backend built with **Java 25**, **Spring Boot 4.2.0**, **Spring Data JPA (Hibernate 7)**, **PostgreSQL (`pgtest`)**, and **H2**. Focused on strict inventory invariants, OSIV-safe reads, N+1 prevention, and optimistic concurrency control.
 
-> **Current Status (Milestone 1 — Domain & JPA Entities Completed):**  
-> Core relational entities (`Author`, `Book`, `Member`, `LoanRecord`) and the `LoanStatus` lifecycle enum are implemented with explicit foreign-key ownership, lazy associations, database indexes, optimistic locking (`@Version`), and copy-count consistency guards.
+## Current Status
+**Phase 6 Completed (Recruiter-Ready Hardening & Verification):**
+- Core domain model (`Author`, `Book`, `Member`, `LoanRecord`, `LoanStatus`) with optimistic locking (`@Version`) on `Book`.
+- OSIV disabled (`spring.jpa.open-in-view=false`) with explicit `JOIN FETCH` / `@EntityGraph` query paths.
+- Centralized API error responses via `GlobalExceptionHandler` (`400`, `404`, `409`).
+- Verified test suite covering transactional flows, duplicate-return guards, N+1 query counts, and `@Version` conflicts.
 
----
-
-## Domain Model & Entity Relationships
+## Domain Model & Relationships
 
 ```text
 Author (1) ────────< (N) Book (1) ────────< (N) LoanRecord >──────── (1) Member
@@ -18,33 +20,22 @@ Author (1) ────────< (N) Book (1) ────────< (N) 
                          └─ @Version
 ```
 
-### Implemented Components (`com.libraflow.engine.entity`)
+## Key Engineering Decisions & ADRs
 
-| Component | Role | Key Design & Integrity Details |
-| :--- | :--- | :--- |
-| **`LoanStatus`** | Enum | Tracks loan lifecycle states: `ACTIVE`, `RETURNED`, and `OVERDUE`. |
-| **`Author`** | Aggregate / Reference Entity | Owns bidirectional helper `addBook(Book)` with `FetchType.LAZY` on `books` to prevent accidental collection loads. |
-| **`Book`** | Inventory Entity | Enforces unique `isbn`, indexes `author_id`, uses `@Version` for optimistic concurrency control, and guards inventory changes via `decrementAvailableCopies()`, `incrementAvailableCopies()`, and `updateTotalCopies(int)`. |
-| **`Member`** | Borrower Entity | Enforces unique `email`, tracks `membershipActive`, and maps `loanRecords` lazily. |
-| **`LoanRecord`** | Transaction / Audit Entity | Maps `book_id` and `member_id` via lazy `@ManyToOne` associations, indexes lookup columns (`book_id`, `member_id`, `status`), uses `BigDecimal` for `fineAmount`, and encapsulates return state updates via `markReturned(...)`. |
+1. **Disable OSIV (`spring.jpa.open-in-view=false`):** Prevents persistence contexts from staying open during serialization; controllers map DTOs from queries that explicitly fetch required associations (`author`, `book`, `member`).
+2. **Inventory Invariants & Due Dates:** `Book` guards copy deltas (`updateTotalCopies`, `decrementAvailableCopies`, `incrementAvailableCopies`), and `LoanService.borrowBook` computes `dueDate` from `DEFAULT_LOAN_DAYS`.
+3. **Deterministic N+1 Guardrails:** `LoanRecordRepositoryNPlusOneTest` uses Hibernate `Statistics` (`prepareStatementCount == 1`) after `flush()` + `clear()` to verify both `@EntityGraph` and `JOIN FETCH` queries.
+4. **Optimistic Concurrency Testing:** `BookOptimisticLockingTest` isolates concurrent updates in `REQUIRES_NEW` transactions so L1 cache merging does not mask `ObjectOptimisticLockingFailureException`.
 
----
+## Incident & Debugging Log
 
-## Key Engineering Decisions So Far
+- **JPQL Entity Casing:** Fixed `Book` vs `book` mismatch in JPQL queries.
+- **Service Wiring:** Ensured `@Service` stereotype and constructor injection alignment for `LoanService`.
+- **Duplicate Return & Due-Date Bug:** Hardened return idempotency/conflict handling and corrected `borrowBook` to apply `DEFAULT_LOAN_DAYS`.
+- **Test Fixture Collision (`members_email_key`):** Removed duplicate seeding inside `LoanRecordRepositoryNPlusOneTest` so `@BeforeEach` fixtures stay unique across assertions.
 
-1. **Lazy Associations by Default:** All `@OneToMany` and `@ManyToOne` associations default to `FetchType.LAZY` so fetching a single entity does not trigger unintended join or secondary queries.
-2. **Inventory Invariant Protection (`Book`):**
-   - Creating a new `Book` initializes `availableCopies = totalCopies` after non-negative validation.
-   - Updating `totalCopies` via `updateTotalCopies(newTotal)` applies the delta (`newTotal - currentTotal`) to `availableCopies` instead of overwriting it—preventing drift when copies are currently borrowed.
-   - `decrementAvailableCopies()` and `incrementAvailableCopies()` guard against negative availability or exceeding `totalCopies`.
-3. **Optimistic Concurrency (`@Version` on `Book`):** Prepares the inventory entity to detect concurrent modifications when multiple borrow/return operations target the same book.
-4. **Safe Equality & `toString`:** Entities implement `id`-based equality (`equals`/`hashCode`) and exclude lazy collections from `toString()` to avoid `LazyInitializationException` or recursion issues.
+## Running Tests
 
----
+- Run full suite: `mvn test`
+- Repository N+1 checks use the `pgtest` PostgreSQL profile; service transaction tests run against H2.
 
-## Implementation Roadmap
-
-- [x] **Step 1 — Core JPA Entities & Enum:** `Author`, `Book`, `Member`, `LoanRecord`, `LoanStatus`
-- [ ] **Step 2 — Repositories & Queries:** `JpaRepository` interfaces, derived query methods, custom JPQL `@Query` reports, and N+1 fixes (`JOIN FETCH` / `@EntityGraph`)
-- [ ] **Step 3 — Transactional Workflows:** `@Transactional` `borrowBook` and `returnBook` services, rollback verification, and exception handling
-- [ ] **Step 4 — REST API, DTOs & Tests:** Controllers, request/response DTOs, and `@DataJpaTest` / `@SpringBootTest` integration tests
