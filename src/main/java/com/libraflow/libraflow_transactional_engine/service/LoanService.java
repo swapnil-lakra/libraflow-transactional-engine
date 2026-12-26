@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.libraflow.libraflow_transactional_engine.entity.Book;
@@ -19,6 +20,7 @@ import com.libraflow.libraflow_transactional_engine.repository.BookRepository;
 import com.libraflow.libraflow_transactional_engine.repository.LoanRecordRepository;
 import com.libraflow.libraflow_transactional_engine.repository.MemberRepository;
 
+@Service
 public class LoanService {
     
     private static final int DEFAULT_LOAN_DAYS = 14;
